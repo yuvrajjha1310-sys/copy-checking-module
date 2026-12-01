@@ -41,11 +41,11 @@ export default function StudentPortal() {
       />
       {error && (
         <div className="mb-4">
-          <ErrorBox message={error} />
+          <ErrorBox message={error} onRetry={load} />
         </div>
       )}
       {notice && (
-        <p className="mb-4 text-sm text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-md px-3 py-2">
+        <p role="status" className="mb-4 text-sm text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-md px-3 py-2">
           {notice}
         </p>
       )}
@@ -61,6 +61,10 @@ export default function StudentPortal() {
             const sub = a.mySubmission;
             const late = a.deadline && new Date() > new Date(a.deadline);
             const locked = sub && !isOpenToResubmit(sub);
+            const used = sub?.attempts || 0;
+            const max = a.maxAttempts || 3;
+            const closedLate = late && a.allowLate === false && !sub;
+            const resubmitBlock = sub && !locked ? (late ? 'Resubmitting is closed after the deadline.' : used >= max ? `You have used all ${max} attempt(s).` : '') : '';
             return (
               <div key={a.id} className="card-surface rounded-xl p-5 animate-fade-up" style={{ animationDelay: `${i * 50}ms` }}>
                 <div className="flex items-start justify-between gap-3">
@@ -76,13 +80,19 @@ export default function StudentPortal() {
                   <span className={late && !sub ? 'text-[var(--accent)] font-medium' : ''}>
                     {a.deadline ? `due ${fmtDate(a.deadline)}${late ? ' (past due)' : ''}` : 'no deadline'}
                   </span>
+                  {a.allowLate === false && ' · no late work'}
+                  {sub && ` · attempt ${used} of ${max}`}
                 </p>
                 <div className="mt-4">
                   {locked ? (
                     <span className="text-xs text-[var(--muted)]">Your teacher is checking this, so it can't be changed.</span>
+                  ) : closedLate ? (
+                    <span className="text-xs text-[var(--muted)]">The deadline has passed. This assignment does not accept late work.</span>
+                  ) : resubmitBlock ? (
+                    <span className="text-xs text-[var(--muted)]">{resubmitBlock}</span>
                   ) : (
                     <button onClick={() => setTarget(a)} className={sub ? ghostBtn : primaryBtn}>
-                      {sub ? 'Resubmit' : 'Submit work'}
+                      {sub ? `Resubmit (${max - used} left)` : 'Submit work'}
                     </button>
                   )}
                 </div>
@@ -100,11 +110,11 @@ export default function StudentPortal() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-                <th className="px-4 py-3">Assignment</th>
-                <th className="px-4 py-3">Submitted</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Marks</th>
-                <th className="px-4 py-3">Remarks</th>
+                <th scope="col" className="px-4 py-3">Assignment</th>
+                <th scope="col" className="px-4 py-3">Submitted</th>
+                <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Marks</th>
+                <th scope="col" className="px-4 py-3">Remarks</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">

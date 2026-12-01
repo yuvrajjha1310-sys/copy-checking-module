@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, fmtDate } from '../lib/api';
+import TextPreview from './TextPreview';
 import { Bar, ErrorBox, Label, Modal, Spinner, StatusChip, inputCls, primaryBtn, ghostBtn } from './ui';
 
 // Staff view of one submission: auto-check result, plagiarism flag, accept/override marks, activity timeline.
@@ -134,13 +135,8 @@ export default function SubmissionDetail({ id, onClose, onChanged }) {
             </>
           )}
 
-          {s.textPreview && (
-            <details className="text-sm">
-              <summary className="cursor-pointer text-[var(--muted)]">Extracted text preview</summary>
-              <p className="mt-2 whitespace-pre-wrap text-[var(--ink)]/80 max-h-48 overflow-auto border border-[var(--border)] rounded-md p-3">
-                {s.textPreview}
-              </p>
-            </details>
+          {(s.hasText || s.copyFilePath) && (
+            <TextPreview id={id} fileType={s.copyFileType} fileName={s.copyFileName} hasFile={!!s.copyFilePath} onSaved={() => { load(); if (onChanged) onChanged(); }} />
           )}
 
           {s.copyFilePath && (

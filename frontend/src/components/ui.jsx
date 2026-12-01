@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { STATUS_STYLES } from '../lib/api';
 
 export const inputCls =
@@ -18,13 +18,22 @@ export function StatusChip({ status }) {
   );
 }
 
-export function ErrorBox({ message }) {
+export function ErrorBox({ message, onRetry }) {
   if (!message) return null;
   return (
-    <p className="animate-toast-in text-sm text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/30 rounded-md px-3 py-2">
-      {message}
+    <p role="alert" className="animate-toast-in text-sm text-[var(--accent)] bg-[var(--accent)]/10 border border-[var(--accent)]/30 rounded-md px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
+      <span>{message}</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="btn focus-ring rounded-md border border-[var(--accent)]/40 px-2 py-0.5 text-xs font-medium">
+          Try again
+        </button>
+      )}
     </p>
   );
+}
+
+export function Skeleton({ className = 'h-5 w-24' }) {
+  return <span aria-hidden="true" className={`inline-block rounded bg-[var(--border)] animate-pulse ${className}`} />;
 }
 
 export function Label({ children }) {
@@ -33,8 +42,9 @@ export function Label({ children }) {
 
 export function Spinner() {
   return (
-    <div className="py-16 flex justify-center">
-      <span className="spinner text-[var(--accent)] text-2xl" />
+    <div role="status" className="py-16 flex justify-center">
+      <span className="sr-only">Loading</span>
+      <span aria-hidden="true" className="spinner text-[var(--accent)] text-2xl" />
     </div>
   );
 }
@@ -62,20 +72,60 @@ export function PageHeader({ eyebrow, title, subtitle, children }) {
 
 export function Modal({ title, onClose, wide, children }) {
   const [closing, setClosing] = useState(false);
+  const boxRef = useRef(null);
+  const closeRef = useRef(null);
+  const titleId = useId();
   function close() {
     setClosing(true);
     setTimeout(onClose, 180);
   }
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    const box = boxRef.current;
+    const prev = document.activeElement;
+    const sel = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary';
+    (box.querySelector('input,select,textarea') || box).focus();
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeRef.current();
+      } else if (e.key === 'Tab') {
+        const f = [...box.querySelectorAll(sel)];
+        if (!f.length) return;
+        const first = f[0];
+        const last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (prev && prev.focus) prev.focus();
+    };
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30">
       <div
-        className={`bg-white dark:bg-[#111111] border border-[var(--border)] rounded-lg shadow-xl w-full ${
+        ref={boxRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`bg-white dark:bg-[#111111] border border-[var(--border)] rounded-lg shadow-xl w-full outline-none ${
           wide ? 'max-w-3xl' : 'max-w-md'
         } max-h-[90vh] flex flex-col ${closing ? 'animate-modal-out' : 'animate-modal-in'}`}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] shrink-0">
-          <h2 className="font-display text-lg text-[var(--ink)]">{title}</h2>
-          <button onClick={close} className="btn focus-ring text-[var(--muted)] hover:text-[var(--ink)] text-sm rounded px-1.5 py-0.5">
+          <h2 id={titleId} className="font-display text-lg text-[var(--ink)]">{title}</h2>
+          <button onClick={close} aria-label="Close" className="btn focus-ring text-[var(--muted)] hover:text-[var(--ink)] text-sm rounded px-1.5 py-0.5">
             ✕
           </button>
         </div>

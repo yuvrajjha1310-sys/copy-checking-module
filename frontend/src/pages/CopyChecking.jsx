@@ -244,14 +244,14 @@ export default function CopyChecking() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-                  <th className="px-4 py-3">Student</th>
-                  <th className="px-4 py-3">Assignment</th>
-                  <th className="px-4 py-3">Subject</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Checker</th>
-                  <th className="px-4 py-3">Marks</th>
-                  <th className="px-4 py-3">Copy</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th scope="col" className="px-4 py-3">Student</th>
+                  <th scope="col" className="px-4 py-3">Assignment</th>
+                  <th scope="col" className="px-4 py-3">Subject</th>
+                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3">Checker</th>
+                  <th scope="col" className="px-4 py-3">Marks</th>
+                  <th scope="col" className="px-4 py-3">Copy</th>
+                  <th scope="col" className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -381,6 +381,7 @@ function TabBar({ tab, onChange }) {
           key={t}
           ref={(el) => (btnRefs.current[t] = el)}
           onClick={() => onChange(t)}
+          aria-current={tab === t ? "true" : undefined}
           className={`btn focus-ring px-3 py-2 text-sm font-medium -mb-px ${
             tab === t ? "text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
           }`}
@@ -437,14 +438,14 @@ function SkeletonTable() {
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-            <th className="px-4 py-3">Student</th>
-            <th className="px-4 py-3">Assignment</th>
-            <th className="px-4 py-3">Subject</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Checker</th>
-            <th className="px-4 py-3">Marks</th>
-            <th className="px-4 py-3">Copy</th>
-            <th className="px-4 py-3 text-right">Actions</th>
+            <th scope="col" className="px-4 py-3">Student</th>
+            <th scope="col" className="px-4 py-3">Assignment</th>
+            <th scope="col" className="px-4 py-3">Subject</th>
+            <th scope="col" className="px-4 py-3">Status</th>
+            <th scope="col" className="px-4 py-3">Checker</th>
+            <th scope="col" className="px-4 py-3">Marks</th>
+            <th scope="col" className="px-4 py-3">Copy</th>
+            <th scope="col" className="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--border)]">

@@ -9,7 +9,12 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(`${API_BASE}${path}`, opts);
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, opts);
+  } catch {
+    throw new Error("Can't reach the server. Check your internet connection and try again.");
+  }
   if (res.ok) return res.status === 204 ? null : res.json();
   let message = `Request failed (${res.status})`;
   try {

@@ -93,7 +93,7 @@ export default function ClassSetup() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-                <th className="px-4 py-3">Roll no.</th><th className="px-4 py-3">Name</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Section</th><th className="px-4 py-3" />
+                <th scope="col" className="px-4 py-3">Roll no.</th><th scope="col" className="px-4 py-3">Name</th><th scope="col" className="px-4 py-3">Email</th><th scope="col" className="px-4 py-3">Section</th><th scope="col" className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">

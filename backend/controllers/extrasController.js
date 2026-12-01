@@ -509,3 +509,36 @@ exports.releaseMarks = async (req, res) => {
     res.status(500).json({ error: 'Failed to release marks' });
   }
 };
+
+
+// ───────────────────────── Text the AI read ─────────────────────────
+// GET /api/submissions/:id/text
+exports.getText = async (req, res) => {
+  try {
+    const id = toId(req.params.id);
+    const s = id && (await prisma.submission.findUnique({ where: { id }, select: { extractedText: true } }));
+    if (!s) return res.status(404).json({ error: 'Submission not found' });
+    res.json({ text: s.extractedText || '' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load the text' });
+  }
+};
+
+// PATCH /api/submissions/:id/text   body: { text }
+exports.saveText = async (req, res) => {
+  try {
+    const id = toId(req.params.id);
+    const text = String(req.body.text ?? '');
+    if (!id) return res.status(400).json({ error: 'Invalid submission id' });
+    if (text.length > 200000) return res.status(400).json({ error: 'The text is too long' });
+    const s = await prisma.submission.findUnique({ where: { id }, select: { id: true } });
+    if (!s) return res.status(404).json({ error: 'Submission not found' });
+    await prisma.submission.update({ where: { id }, data: { extractedText: text.trim() || null } });
+    await logActivity(id, 'Text corrected by teacher', req.user.name);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to save the text' });
+  }
+};

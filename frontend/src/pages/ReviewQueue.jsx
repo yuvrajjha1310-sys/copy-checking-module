@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, fmtDate } from '../lib/api';
 import { Empty, ErrorBox, PageHeader, Spinner, ghostBtn, inputCls, primaryBtn } from '../components/ui';
 import CompareModal from '../components/CompareModal';
+import SubmissionDetail from '../components/SubmissionDetail';
 
-function Item({ it, onDone, onCompare }) {
+function Item({ it, onDone, onCompare, onOpen }) {
   const [marks, setMarks] = useState(it.recheck ? it.marksObtained ?? '' : it.suggestedMarks ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,6 +40,11 @@ function Item({ it, onDone, onCompare }) {
         ))}
       </div>
 
+      {it.plagiarizedWith && (
+        <p className="text-xs text-[var(--muted)] mt-3">
+          Marks were reduced automatically because of the match. Use <strong>Compare copies</strong> to look at the shared passages. If you decide it is not copying, enter the full marks and confirm.
+        </p>
+      )}
       {it.recheckNote && <p className="text-sm mt-3 rounded-md bg-[var(--accent)]/10 px-3 py-2"><strong>Student says:</strong> {it.recheckNote}</p>}
       {it.feedback && (
         <details className="mt-3 text-xs text-[var(--muted)]">
@@ -60,6 +66,7 @@ function Item({ it, onDone, onCompare }) {
           <button disabled={busy || marks === ''} onClick={() => run('approve', { marks: Number(marks) })} className={primaryBtn}>Confirm marks</button>
         )}
         {it.plagiarizedWith && <button onClick={() => onCompare(it)} className={ghostBtn}>Compare copies</button>}
+        <button onClick={() => onOpen(it.id)} className={ghostBtn}>View copy and text</button>
       </div>
       <div className="mt-2"><ErrorBox message={error} /></div>
     </div>
@@ -70,6 +77,7 @@ export default function ReviewQueue({ embedded = false, onChanged }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [compare, setCompare] = useState(null);
+  const [detailId, setDetailId] = useState(null);
 
   const load = useCallback(() => {
     api('/review-queue').then(setItems).catch((e) => setError(e.message));
@@ -81,14 +89,15 @@ export default function ReviewQueue({ embedded = false, onChanged }) {
   return (
     <div className={embedded ? '' : 'max-w-4xl mx-auto px-6 py-6 animate-page-in'}>
       {!embedded && <PageHeader eyebrow="Teacher" title="Review queue" subtitle="Only the work that needs you: possible copying, unclear answers, unreadable files and re-check requests." />}
-      <ErrorBox message={error} />
+      <ErrorBox message={error} onRetry={load} />
       {items === null && !error ? <Spinner /> : items && items.length === 0 ? (
         <Empty>Nothing needs you right now. Everything else was marked automatically.</Empty>
       ) : (
         <div className="space-y-3">
-          {items?.map((it) => <Item key={it.id} it={it} onDone={() => { load(); if (onChanged) onChanged(); }} onCompare={setCompare} />)}
+          {items?.map((it) => <Item key={it.id} it={it} onDone={() => { load(); if (onChanged) onChanged(); }} onCompare={setCompare} onOpen={setDetailId} />)}
         </div>
       )}
+      {detailId && <SubmissionDetail id={detailId} onClose={() => setDetailId(null)} onChanged={() => { load(); if (onChanged) onChanged(); }} />}
       {compare && <CompareModal id={compare.id} withId={compare.plagiarizedWith} onClose={() => setCompare(null)} />}
     </div>
   );

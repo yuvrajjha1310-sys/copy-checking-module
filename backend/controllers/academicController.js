@@ -307,6 +307,8 @@ exports.listAssignments = async (req, res) => {
         minWords: true,
         latePenaltyPercent: true,
         holdMarks: true,
+        maxAttempts: true,
+        allowLate: true,
         createdAt: true,
         subject: { select: { id: true, name: true, code: true } },
         createdBy: { select: { name: true } },
@@ -315,7 +317,7 @@ exports.listAssignments = async (req, res) => {
           ? {
               submissions: {
                 where: { studentId: req.user.id },
-                select: { id: true, status: true, submittedAt: true },
+                select: { id: true, status: true, submittedAt: true, attempts: true },
               },
             }
           : {}),
@@ -393,6 +395,10 @@ exports.createAssignment = async (req, res) => {
     if (penalty === null) return res.status(400).json({ error: 'Late penalty must be between 0 and 100' });
     const deadline = parseDeadline(b.deadline);
     if (deadline === 'invalid') return res.status(400).json({ error: 'Deadline is not a valid date' });
+    const maxAttempts = b.maxAttempts !== undefined ? Number(b.maxAttempts) : 3;
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) {
+      return res.status(400).json({ error: 'Attempts allowed must be between 1 and 10' });
+    }
 
     let questionList = [];
     if (b.questions !== undefined) {
@@ -415,6 +421,8 @@ exports.createAssignment = async (req, res) => {
         plagiarismThreshold: threshold,
         latePenaltyPercent: penalty,
         holdMarks: !!b.holdMarks,
+        maxAttempts,
+        allowLate: b.allowLate === undefined ? true : !!b.allowLate,
         createdById: req.user.id,
         questions: { create: questionList },
       },
@@ -469,6 +477,12 @@ exports.updateAssignment = async (req, res) => {
       data.plagiarismThreshold = t;
     }
     if (b.holdMarks !== undefined) data.holdMarks = !!b.holdMarks;
+    if (b.allowLate !== undefined) data.allowLate = !!b.allowLate;
+    if (b.maxAttempts !== undefined) {
+      const m = Number(b.maxAttempts);
+      if (!Number.isInteger(m) || m < 1 || m > 10) return res.status(400).json({ error: 'Attempts allowed must be between 1 and 10' });
+      data.maxAttempts = m;
+    }
     if (b.latePenaltyPercent !== undefined) {
       const p = parsePenalty(b.latePenaltyPercent);
       if (p === null) return res.status(400).json({ error: 'Late penalty must be between 0 and 100' });
@@ -610,6 +624,19 @@ exports.submitAssignment = async (req, res) => {
     const existing = await prisma.submission.findFirst({
       where: { assignmentId: id, studentId: req.user.id },
     });
+    const pastDue = assignment.deadline && new Date() > assignment.deadline;
+    if (pastDue && !assignment.allowLate) {
+      removeFile(uploadedPath);
+      return res.status(403).json({ error: 'The deadline has passed and this assignment does not accept late work.' });
+    }
+    if (existing && pastDue) {
+      removeFile(uploadedPath);
+      return res.status(409).json({ error: 'Resubmitting is closed after the deadline.' });
+    }
+    if (existing && (existing.attempts || 1) >= assignment.maxAttempts) {
+      removeFile(uploadedPath);
+      return res.status(409).json({ error: `You have used all ${assignment.maxAttempts} attempt(s) for this assignment.` });
+    }
     const autoMarked = existing && existing.checkerName === AUTO_CHECKER_NAME;
     if (existing && !autoMarked && !['PENDING', 'AUTO_CHECKED'].includes(existing.status)) {
       removeFile(uploadedPath);
@@ -642,6 +669,7 @@ exports.submitAssignment = async (req, res) => {
         data: {
           ...fileData,
           submittedAt: new Date(),
+          attempts: { increment: 1 },
           status: 'PENDING',
           marksObtained: null,
           remarks: null,

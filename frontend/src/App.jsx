@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { watchLabels } from './lib/a11y'
 import Home from './pages/Home'
 import Assignments from './pages/Assignments'
 import Check from './pages/Check'
@@ -25,6 +26,12 @@ const MORE = [
 function StaffApp() {
   const [tab, setTab] = useState('home')
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const h = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', h)
+    return () => document.removeEventListener('keydown', h)
+  }, [open])
   const pill = (on) =>
     `btn focus-ring rounded-full px-4 py-1.5 text-sm font-medium border ${
       on
@@ -37,14 +44,14 @@ function StaffApp() {
   }
   return (
     <div className="relative z-10">
-      <nav className="max-w-6xl mx-auto px-6 pt-8 flex gap-1 items-center">
+      <nav aria-label="Main" className="max-w-6xl mx-auto px-6 pt-8 flex gap-1 items-center">
         {STAFF_TABS.map((t) => (
-          <button key={t.key} onClick={() => go(t.key)} className={pill(tab === t.key)}>
+          <button key={t.key} onClick={() => go(t.key)} aria-current={tab === t.key ? 'page' : undefined} className={pill(tab === t.key)}>
             {t.label}
           </button>
         ))}
         <div className="relative">
-          <button onClick={() => setOpen((o) => !o)} className={pill(MORE.some((m) => m.key === tab))}>
+          <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" className={pill(MORE.some((m) => m.key === tab))}>
             Settings ▾
           </button>
           {open && (
@@ -70,10 +77,14 @@ function StaffApp() {
 
 function AppShell() {
   const { user, loading, logout } = useAuth()
+  useEffect(() => watchLabels(), [])
   const roleLabel = user ? user.role.charAt(0) + user.role.slice(1).toLowerCase() : ''
 
   return (
     <div className="relative min-h-screen">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-[var(--accent)] focus:text-white focus:rounded-md focus:px-3 focus:py-2">
+        Skip to main content
+      </a>
       <div className="aurora">
         <span className="a1" />
         <span className="a2" />
@@ -96,6 +107,7 @@ function AppShell() {
         <ThemeToggle />
       </div>
 
+      <main id="main" tabIndex={-1} className="outline-none">
       {loading ? (
         <div className="min-h-screen flex items-center justify-center">
           <span className="spinner text-[var(--accent)] text-2xl" />
@@ -107,6 +119,7 @@ function AppShell() {
           <Login />
         </div>
       )}
+      </main>
     </div>
   )
 }

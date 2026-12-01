@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { ErrorBox, PageHeader, ghostBtn, primaryBtn } from '../components/ui';
+import { ErrorBox, PageHeader, Skeleton, ghostBtn, primaryBtn } from '../components/ui';
 
 export default function Home({ onGo }) {
   const [stats, setStats] = useState(null);
@@ -33,12 +33,12 @@ export default function Home({ onGo }) {
     }
   }
 
-  const n = (v) => (v === null || v === undefined ? '…' : v);
+  const live = (v, unit) => (v === null || v === undefined ? <Skeleton className="h-6 w-28" /> : `${v} ${unit}`);
   const steps = [
-    { title: 'Add your class', text: 'Import your students from a CSV file.', live: `${n(stats?.totalStudents)} students`, btn: 'Open class setup', go: 'class' },
-    { title: 'Create an assignment', text: 'Add the questions and the answer key.', live: `${n(stats?.totalAssignments)} assignments`, btn: 'Open assignments', go: 'assignments' },
-    { title: 'Collect copies', text: 'Students upload, or you upload for them.', live: `${n(stats?.totalSubmissions)} copies received`, btn: 'Open check', go: 'check' },
-    { title: 'Review and release', text: 'Check only the flagged work, then release marks.', live: `${n(queue?.length)} need you`, btn: 'Review now', go: 'check' },
+    { title: 'Add your class', text: 'Import your students from a CSV file.', live: live(stats?.totalStudents, 'students'), btn: 'Open class setup', go: 'class' },
+    { title: 'Create an assignment', text: 'Add the questions and the answer key.', live: live(stats?.totalAssignments, 'assignments'), btn: 'Open assignments', go: 'assignments' },
+    { title: 'Collect copies', text: 'Students upload, or you upload for them.', live: live(stats?.totalSubmissions, 'copies received'), btn: 'Open check', go: 'check' },
+    { title: 'Review and release', text: 'Check only the flagged work, then release marks.', live: live(queue?.length, 'need you'), btn: 'Review now', go: 'check' },
   ];
 
   return (
@@ -46,8 +46,8 @@ export default function Home({ onGo }) {
       <PageHeader eyebrow="Welcome" title="Copy checking in four steps" subtitle="Work from left to right. Each card shows where you are.">
         <button onClick={() => onGo('how')} className={ghostBtn}>How it works</button>
       </PageHeader>
-      <ErrorBox message={error} />
-      {notice && <p className="text-sm text-emerald-600 dark:text-emerald-400 mb-3">{notice}</p>}
+      <ErrorBox message={error} onRetry={load} />
+      {notice && <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400 mb-3">{notice}</p>}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {steps.map((s, i) => (
@@ -55,7 +55,7 @@ export default function Home({ onGo }) {
             <span className="text-xs font-mono text-[var(--accent)]">STEP {i + 1}</span>
             <h2 className="font-display text-lg text-[var(--ink)] mt-1">{s.title}</h2>
             <p className="text-xs text-[var(--muted)] mt-1 flex-1">{s.text}</p>
-            <p className="font-display text-xl text-[var(--ink)] mt-4 mb-3">{s.live}</p>
+            <p className="font-display text-xl text-[var(--ink)] mt-4 mb-3 min-h-7">{s.live}</p>
             <button onClick={() => onGo(s.go)} className={i === 3 ? primaryBtn : ghostBtn}>{s.btn}</button>
           </div>
         ))}

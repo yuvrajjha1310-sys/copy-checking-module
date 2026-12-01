@@ -119,7 +119,7 @@ export default function Reports() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-                        <th className="px-4 py-3">Roll no.</th><th className="px-4 py-3">Name</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Marks</th>
+                        <th scope="col" className="px-4 py-3">Roll no.</th><th scope="col" className="px-4 py-3">Name</th><th scope="col" className="px-4 py-3">Status</th><th scope="col" className="px-4 py-3">Marks</th>
                         {rep.questions.map((q) => <th key={q.number} className="px-2 py-3">Q{q.number}</th>)}
                       </tr>
                     </thead>

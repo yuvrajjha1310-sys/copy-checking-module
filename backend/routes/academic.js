@@ -31,6 +31,8 @@ router.get('/my-submissions', requireAuth, requireRole('STUDENT'), c.mySubmissio
 
 // ── Teacher side: auto-check review ──
 router.get('/submissions/:id/detail', requireAuth, staff, c.submissionDetail);
+router.get('/submissions/:id/text', requireAuth, staff, x.getText);
+router.patch('/submissions/:id/text', requireAuth, staff, x.saveText);
 router.post('/submissions/:id/auto-check', requireAuth, staff, c.rerunAutoCheck);
 router.patch('/submissions/:id/accept-auto', requireAuth, staff, c.acceptAuto);
 

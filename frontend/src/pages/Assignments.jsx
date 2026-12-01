@@ -93,13 +93,13 @@ export default function Assignments() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-[var(--muted)] border-b border-[var(--border)]">
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Subject</th>
-                <th className="px-4 py-3">Questions</th>
-                <th className="px-4 py-3">Marks</th>
-                <th className="px-4 py-3">Deadline</th>
-                <th className="px-4 py-3">Submissions</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th scope="col" className="px-4 py-3">Title</th>
+                <th scope="col" className="px-4 py-3">Subject</th>
+                <th scope="col" className="px-4 py-3">Questions</th>
+                <th scope="col" className="px-4 py-3">Marks</th>
+                <th scope="col" className="px-4 py-3">Deadline</th>
+                <th scope="col" className="px-4 py-3">Submissions</th>
+                <th scope="col" className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -193,6 +193,8 @@ function AssignmentForm({ subjects, initial, onClose, onDone }) {
     deadline: toLocalInput(initial.deadline),
     latePenaltyPercent: initial.latePenaltyPercent ?? 0,
     holdMarks: initial.holdMarks ?? false,
+    maxAttempts: initial.maxAttempts ?? 3,
+    allowLate: initial.allowLate ?? true,
     minWords: initial.minWords ?? 50,
     plagiarismThreshold: initial.plagiarismThreshold ?? 70,
     modelAnswer: initial.modelAnswer ?? '',
@@ -270,6 +272,8 @@ function AssignmentForm({ subjects, initial, onClose, onDone }) {
         plagiarismThreshold: Number(f.plagiarismThreshold),
         latePenaltyPercent: Number(f.latePenaltyPercent) || 0,
         holdMarks: !!f.holdMarks,
+        maxAttempts: Number(f.maxAttempts) || 3,
+        allowLate: !!f.allowLate,
         deadline: f.deadline ? new Date(f.deadline).toISOString() : null,
         modelAnswer: f.modelAnswer,
         keywords: parseKeywordText(f.keywords),
@@ -357,6 +361,17 @@ function AssignmentForm({ subjects, initial, onClose, onDone }) {
                   <input type="number" min="0" max="100" className={inputCls} value={f.latePenaltyPercent} onChange={set('latePenaltyPercent')} />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3 mt-3 items-end">
+                <div>
+                  <Label>Attempts allowed</Label>
+                  <input type="number" min="1" max="10" className={inputCls} value={f.maxAttempts} onChange={set('maxAttempts')} />
+                </div>
+                <label className="flex items-start gap-2 text-xs text-[var(--ink)] pb-2">
+                  <input type="checkbox" checked={!!f.allowLate} onChange={(e) => setF((x) => ({ ...x, allowLate: e.target.checked }))} className="mt-0.5" />
+                  Accept late work (marked late, with the late penalty)
+                </label>
+              </div>
+              <p className="text-xs text-[var(--muted)] mt-2">Students can resubmit only before the deadline, up to the attempts allowed.</p>
               <label className="flex items-start gap-2 text-xs text-[var(--ink)] mt-3">
                 <input type="checkbox" checked={!!f.holdMarks} onChange={(e) => setF((x) => ({ ...x, holdMarks: e.target.checked }))} className="mt-0.5" />
                 Hold marks until I release them. Students see marks only after I press Release in Results.

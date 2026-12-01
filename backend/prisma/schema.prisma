@@ -62,6 +62,8 @@ model Assignment {
   plagiarismThreshold Int       @default(70)
   latePenaltyPercent  Int       @default(0) // marks cut for late work, 0 = no cut
   holdMarks           Boolean   @default(false) // true = marks stay hidden until the teacher releases them
+  maxAttempts         Int       @default(3) // how many times a student may submit
+  allowLate           Boolean   @default(true) // false = no submissions after the deadline
   createdById         Int
   createdBy           User      @relation("CreatedBy", fields: [createdById], references: [id])
   createdAt           DateTime  @default(now())
@@ -94,6 +96,7 @@ model Submission {
   subject          String
   assignmentTitle  String
   submittedAt      DateTime         @default(now())
+  attempts         Int              @default(1)
   status           SubmissionStatus @default(PENDING)
 
   checkerName      String?
