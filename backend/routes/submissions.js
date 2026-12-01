@@ -1,4 +1,5 @@
 const express = require('express');
+const { PrismaClient } = require('@prisma/client');
 const router = express.Router();
 const {
   getSubmissions,
@@ -15,28 +16,45 @@ const {
   importSubmissions,
   exportSubmissions,
 } = require('../controllers/submissionsController');
-const { requireAuth } = require('../middleware/auth');
+const { logActivityOn } = require('../controllers/academicController');
+const { requireAuth, requireRole } = require('../middleware/auth');
 const { copyUpload, importUpload } = require('../middleware/upload');
 
-// Mount this router in the main app as: app.use('/api/submissions', submissionsRouter);
+const prisma = new PrismaClient();
+const staff = requireRole('ADMIN', 'TEACHER');
+
+// Staff can open any copy; a student can only open their own.
+async function copyAccess(req, res, next) {
+  if (req.user.role !== 'STUDENT') return next();
+  const s = await prisma.submission.findUnique({
+    where: { id: Number(req.params.id) },
+    select: { studentId: true },
+  });
+  if (!s || s.studentId !== req.user.id) {
+    return res.status(403).json({ error: 'You do not have permission to view this copy' });
+  }
+  next();
+}
+
+// Mount in the main app as: app.use('/api/submissions', submissionsRouter);
 
 // Fixed-path routes must come before '/:id' so "export" isn't parsed as an id.
-router.get('/export', exportSubmissions);
-router.post('/import', requireAuth, importUpload.array('files', 20), importSubmissions);
+router.get('/export', requireAuth, staff, exportSubmissions);
+router.post('/import', requireAuth, staff, importUpload.array('files', 20), importSubmissions);
 
-// Reads stay open so anyone signed in (or not) can view the board.
-router.get('/', getSubmissions);
-router.get('/:id', getSubmissionById);
-router.get('/:id/copy', downloadCopy);
+// The full board is for staff only. Students use /api/my-submissions instead.
+router.get('/', requireAuth, staff, getSubmissions);
+router.get('/:id', requireAuth, staff, getSubmissionById);
+router.get('/:id/copy', requireAuth, copyAccess, downloadCopy);
 
-// Every write requires a signed-in user, so we know who did what.
-router.post('/', requireAuth, createSubmission);
-router.patch('/:id/assign', requireAuth, assignChecker);
-router.patch('/:id/check', requireAuth, checkSubmission);
-router.patch('/:id/return', requireAuth, returnSubmission);
-router.patch('/:id', requireAuth, editSubmission); // full edit, any status
-router.post('/:id/copy', requireAuth, copyUpload.single('file'), uploadCopy);
-router.delete('/:id/copy', requireAuth, deleteCopy);
-router.delete('/:id', requireAuth, deleteSubmission);
+// Writes: staff only, and each one is written to the activity timeline.
+router.post('/', requireAuth, staff, createSubmission);
+router.patch('/:id/assign', requireAuth, staff, logActivityOn('Picked up for checking'), assignChecker);
+router.patch('/:id/check', requireAuth, staff, logActivityOn('Marks and remarks entered'), checkSubmission);
+router.patch('/:id/return', requireAuth, staff, logActivityOn('Returned to student'), returnSubmission);
+router.patch('/:id', requireAuth, staff, logActivityOn('Details edited'), editSubmission);
+router.post('/:id/copy', requireAuth, staff, copyUpload.single('file'), logActivityOn('Copy attached'), uploadCopy);
+router.delete('/:id/copy', requireAuth, staff, logActivityOn('Copy removed'), deleteCopy);
+router.delete('/:id', requireAuth, staff, deleteSubmission);
 
 module.exports = router;

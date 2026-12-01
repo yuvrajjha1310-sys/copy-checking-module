@@ -7,28 +7,84 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─────────────────────────────────────────────────────────────
-// COPY / ASSIGNMENT CHECKING MODULE
-// When merging into the team's shared schema.prisma, paste only
-// the enum + model below (not this datasource/generator block —
-// the shared project already has one).
-// ─────────────────────────────────────────────────────────────
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
 
 enum SubmissionStatus {
-  PENDING     // student has submitted, no checker assigned yet
-  IN_REVIEW   // a checker has picked it up
-  CHECKED     // marks + remarks entered
-  RETURNED    // handed back to the student
+  PENDING       // student has submitted, no checker yet
+  AUTO_CHECKED  // system has suggested marks, waiting for teacher
+  IN_REVIEW     // a checker has picked it up
+  CHECKED       // marks + remarks entered
+  RETURNED      // handed back to the student
 }
 
 model User {
-  id           Int          @id @default(autoincrement())
+  id           Int      @id @default(autoincrement())
   name         String
-  email        String       @unique
+  email        String   @unique
   passwordHash String
-  createdAt    DateTime     @default(now())
+  role         Role     @default(TEACHER) // existing users stay teachers
+  rollNo       String?  // only for students
+  createdAt    DateTime @default(now())
 
-  submissions  Submission[] @relation("CheckedBy")
+  // Optional face login. Only numbers (face descriptors) are kept, never a photo.
+  faceDescriptors Json?
+  faceEnrolledAt  DateTime?
+  section         String? // class or section, set when students are imported
+
+  submissions        Submission[] @relation("CheckedBy")
+  studentSubmissions Submission[] @relation("SubmittedBy")
+  assignments        Assignment[] @relation("CreatedBy")
+}
+
+model Subject {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  code        String?
+  createdAt   DateTime     @default(now())
+  assignments Assignment[]
+}
+
+model Assignment {
+  id                  Int       @id @default(autoincrement())
+  title               String
+  description         String?
+  subjectId           Int
+  subject             Subject   @relation(fields: [subjectId], references: [id])
+  maxMarks            Int       @default(100)
+  deadline            DateTime?
+  modelAnswer         String?   @db.Text
+  keywords            Json?     // [{ "word": "subnet", "weight": 2 }, ...]
+  minWords            Int       @default(50)
+  plagiarismThreshold Int       @default(70)
+  latePenaltyPercent  Int       @default(0) // marks cut for late work, 0 = no cut
+  holdMarks           Boolean   @default(false) // true = marks stay hidden until the teacher releases them
+  createdById         Int
+  createdBy           User      @relation("CreatedBy", fields: [createdById], references: [id])
+  createdAt           DateTime  @default(now())
+
+  questions   Question[]
+  submissions Submission[]
+}
+
+// One question inside an assignment, with its answer key and checklist
+model Question {
+  id            Int      @id @default(autoincrement())
+  assignmentId  Int
+  assignment    Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  number        Int      // 1, 2, 3...
+  text          String   @db.Text
+  marks         Int      @default(10)
+  correctAnswer String?  @db.Text
+  checklist     Json?    // ["point one", "point two", ...]
+  createdAt     DateTime @default(now())
+
+  results QuestionResult[]
+
+  @@index([assignmentId])
 }
 
 model Submission {
@@ -48,16 +104,86 @@ model Submission {
   remarks          String?
   checkedAt        DateTime?
 
-  // The actual scanned copy (PDF/photo of the paper), attached separately
-  // from creation via POST /:id/copy.
+  recheckNote        String?   @db.Text
+  recheckRequestedAt DateTime?
+  recheckStatus      String?   // REQUESTED | RESOLVED
+
   copyFileName     String?
   copyFilePath     String?
   copyFileType     String?
   copyUploadedAt   DateTime?
+
+  assignmentId     Int?
+  assignment       Assignment?      @relation(fields: [assignmentId], references: [id])
+  studentId        Int?
+  student          User?            @relation("SubmittedBy", fields: [studentId], references: [id])
+  extractedText    String?          @db.Text
+
+  autoResult       AutoResult?
+  activity         ActivityLog[]
 
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
   @@index([status])
   @@index([subject])
+  @@index([assignmentId])
+  @@index([studentId])
+}
+
+model AutoResult {
+  id               Int        @id @default(autoincrement())
+  submissionId     Int        @unique
+  submission       Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  keywordScore     Float      // 0-100
+  similarity       Float      // 0-100 vs model answer
+  plagiarism       Float      // 0-100 highest match with another student
+  plagiarizedWith  Int?       // submission id of the closest match
+  wordCount        Int
+  suggestedMarks   Int
+  matchedKeywords  Json
+  missingKeywords  Json
+  feedback         String     @db.Text
+  aiUsed           Boolean    @default(false) // true if AI marked it, false if rules
+  needsReview      Boolean    @default(false) // true if the checker was not confident
+  lateDeduction    Int        @default(0)
+  createdAt        DateTime   @default(now())
+
+  questionResults QuestionResult[]
+}
+
+// Marks and feedback for one question of one submission
+model QuestionResult {
+  id             Int        @id @default(autoincrement())
+  autoResultId   Int
+  autoResult     AutoResult @relation(fields: [autoResultId], references: [id], onDelete: Cascade)
+  questionId     Int
+  question       Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  marksAwarded   Float
+  maxMarks       Int
+  confidence     Float      @default(1) // 0 to 1
+  matchedPoints  Json       // checklist points found
+  missedPoints   Json       // checklist points not found
+  feedback       String?    @db.Text
+
+  @@index([autoResultId])
+}
+
+model ActivityLog {
+  id           Int        @id @default(autoincrement())
+  submissionId Int
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  action       String
+  byName       String
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId])
+}
+// A saved answer key (questions, marks, answers, checklists) that can be reused
+model KeyTemplate {
+  id          Int      @id @default(autoincrement())
+  name        String
+  questions   Json
+  createdById Int
+  createdAt   DateTime @default(now())
 }

@@ -1,32 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import SubmissionDetail from "../components/SubmissionDetail";
 
 // Point this at wherever the merged backend ends up living.
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5050/api";
 
 const STATUS_STYLES = {
-  PENDING: {
-    label: "Pending",
-    dot: "bg-amber-500",
-    chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30",
-  },
-  IN_REVIEW: {
-    label: "In review",
-    dot: "bg-sky-500",
-    chip: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/30",
-  },
-  CHECKED: {
-    label: "Checked",
-    dot: "bg-emerald-500",
-    chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30",
-  },
-  RETURNED: {
-    label: "Returned",
-    dot: "bg-slate-500",
-    chip: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-400/10 dark:text-slate-300 dark:border-slate-400/30",
-  },
+  PENDING: { label: "Needs you", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30" },
+  AUTO_CHECKED: { label: "Needs you", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30" },
+  IN_REVIEW: { label: "Needs you", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30" },
+  CHECKED: { label: "Marked", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30" },
+  RETURNED: { label: "Shown to student", dot: "bg-slate-500", chip: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-400/10 dark:text-slate-300 dark:border-slate-400/30" },
 };
 
-const TABS = ["ALL", "PENDING", "IN_REVIEW", "CHECKED", "RETURNED"];
+
+const TABS = ["ALL", "NEEDS", "CHECKED", "RETURNED"];
+const TAB_LABELS = { ALL: "All", NEEDS: "Needs you", CHECKED: "Marked", RETURNED: "Shown to student" };
+const NEEDS = ["PENDING", "AUTO_CHECKED", "IN_REVIEW"];
 
 // Parses a fetch Response into a thrown Error with the server's message when
 // the request failed, so callers can just try/catch and show err.message.
@@ -54,15 +43,16 @@ export default function CopyChecking() {
   const [checkTarget, setCheckTarget] = useState(null); // submission being marked/reviewed
   const [editTarget, setEditTarget] = useState(null); // submission being edited
   const [showImport, setShowImport] = useState(false);
+  const [detailId, setDetailId] = useState(null); // submission open in the auto-check / activity view
 
   async function load() {
     setLoading(true);
     setLoadError("");
     try {
-      const query = tab === "ALL" ? "" : `?status=${tab}`;
+      const query = tab === "ALL" || tab === "NEEDS" ? "" : `?status=${tab}`;
       const res = await fetch(`${API_BASE}/submissions${query}`, { credentials: "include" });
       const data = await unwrap(res);
-      setSubmissions(Array.isArray(data) ? data : []);
+      setSubmissions(Array.isArray(data) ? (tab === "NEEDS" ? data.filter((x) => NEEDS.includes(x.status)) : data) : []);
     } catch (e) {
       console.error("Failed to load submissions", e);
       setSubmissions([]);
@@ -187,7 +177,7 @@ export default function CopyChecking() {
 
   async function handleExport() {
     try {
-      const query = tab === "ALL" ? "" : `?status=${tab}`;
+      const query = tab === "ALL" || tab === "NEEDS" ? "" : `?status=${tab}`;
       const res = await fetch(`${API_BASE}/submissions/export${query}`, { credentials: "include" });
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
@@ -266,7 +256,7 @@ export default function CopyChecking() {
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {submissions.map((s, i) => {
-                  const style = STATUS_STYLES[s.status];
+                  const style = STATUS_STYLES[s.status] || STATUS_STYLES.PENDING;
                   return (
                     <tr
                       key={s.id}
@@ -304,7 +294,13 @@ export default function CopyChecking() {
                         >
                           Edit
                         </button>
-                        {s.status === "PENDING" && (
+                        <button
+                          onClick={() => setDetailId(s.id)}
+                          className="btn focus-ring text-xs font-medium text-[var(--ink)] hover:underline rounded px-1"
+                        >
+                          {s.assignmentId ? "Review" : "Activity"}
+                        </button>
+                        {(s.status === "PENDING" || s.status === "AUTO_CHECKED") && (
                           <button
                             onClick={() => handleAssign(s.id)}
                             className="btn focus-ring text-xs font-medium text-[var(--teal)] hover:underline rounded px-1"
@@ -312,7 +308,7 @@ export default function CopyChecking() {
                             Pick up
                           </button>
                         )}
-                        {(s.status === "IN_REVIEW" || s.status === "PENDING") && (
+                        {(s.status === "IN_REVIEW" || s.status === "PENDING" || s.status === "AUTO_CHECKED") && (
                           <button
                             onClick={() => setCheckTarget(s)}
                             className="btn focus-ring text-xs font-medium text-[var(--accent)] hover:underline rounded px-1"
@@ -348,6 +344,9 @@ export default function CopyChecking() {
           onClose={() => setCheckTarget(null)}
           onSubmit={handleCheck}
         />
+      )}
+      {detailId && (
+        <SubmissionDetail id={detailId} onClose={() => setDetailId(null)} onChanged={load} />
       )}
       {editTarget && (
         <EditModal submission={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleEdit} />
@@ -386,7 +385,7 @@ function TabBar({ tab, onChange }) {
             tab === t ? "text-[var(--accent)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
           }`}
         >
-          {t === "ALL" ? "All" : STATUS_STYLES[t].label}
+          {TAB_LABELS[t]}
         </button>
       ))}
       <span

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import FaceCapture from '../components/FaceCapture';
 
 export default function Login() {
-  const { login, signup } = useAuth();
+  const { login, signup, faceLogin } = useAuth();
+  const [scanning, setScanning] = useState(false);
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('STUDENT');
+  const [rollNo, setRollNo] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +34,7 @@ export default function Login() {
       if (mode === 'login') {
         await login(email, password);
       } else {
-        await signup(name, email, password);
+        await signup(name, email, password, { role, rollNo });
       }
     } catch (err) {
       setError(err.message);
@@ -38,6 +42,16 @@ export default function Login() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function startFace() {
+    if (!email.trim()) {
+      setError('Enter your email first, then use face sign in.');
+      triggerShake();
+      return;
+    }
+    setError('');
+    setScanning(true);
   }
 
   function switchMode() {
@@ -66,6 +80,39 @@ export default function Login() {
                 value={name}
                 required
                 onChange={(e) => setName(e.target.value)}
+                className="input-field focus-ring w-full rounded-md border border-[var(--border)] bg-transparent text-[var(--ink)] px-3 py-2 text-sm focus:outline-none"
+              />
+            </div>
+          )}
+          {mode === 'signup' && (
+            <div className="animate-field-in">
+              <label className="block text-xs font-medium text-[var(--muted)] mb-1">I am a</label>
+              <div className="grid grid-cols-2 gap-2">
+                {['STUDENT', 'TEACHER'].map((r) => (
+                  <button
+                    type="button"
+                    key={r}
+                    onClick={() => setRole(r)}
+                    className={`btn focus-ring rounded-md border text-sm py-2 ${
+                      role === r
+                        ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10'
+                        : 'border-[var(--border)] text-[var(--muted)]'
+                    }`}
+                  >
+                    {r === 'STUDENT' ? 'Student' : 'Teacher'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {mode === 'signup' && role === 'STUDENT' && (
+            <div className="animate-field-in">
+              <label className="block text-xs font-medium text-[var(--muted)] mb-1">Roll number</label>
+              <input
+                type="text"
+                value={rollNo}
+                required
+                onChange={(e) => setRollNo(e.target.value)}
                 className="input-field focus-ring w-full rounded-md border border-[var(--border)] bg-transparent text-[var(--ink)] px-3 py-2 text-sm focus:outline-none"
               />
             </div>
@@ -111,6 +158,16 @@ export default function Login() {
           </button>
         </form>
 
+        {mode === 'login' && (
+          <button
+            type="button"
+            onClick={startFace}
+            className="btn focus-ring mt-3 w-full rounded-md border border-[var(--border)] text-sm font-medium px-4 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+          >
+            Sign in with face
+          </button>
+        )}
+
         <button
           onClick={switchMode}
           className="btn focus-ring mt-4 text-xs text-[var(--muted)] hover:text-[var(--ink)] w-full text-center rounded-md py-1"
@@ -118,6 +175,21 @@ export default function Login() {
           {mode === 'login' ? "Don't have an account? Create one" : 'Already have an account? Sign in'}
         </button>
       </div>
+      {scanning && (
+        <FaceCapture
+          mode="login"
+          onClose={() => setScanning(false)}
+          onDone={async (descriptor) => {
+            try {
+              await faceLogin(email, descriptor);
+            } catch (err) {
+              setScanning(false);
+              setError(err.message);
+              triggerShake();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5050/api';
+import { api } from '../lib/api';
 
 const AuthContext = createContext(null);
 
@@ -8,63 +7,43 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  async function checkSession() {
-    try {
-      const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
-      if (res.ok) {
-        setUser(await res.json());
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    checkSession();
+    api('/auth/me')
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
   }, []);
 
   async function login(email, password) {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to sign in');
+    const data = await api('/auth/login', { method: 'POST', body: { email, password } });
     setUser(data);
     return data;
   }
 
-  async function signup(name, email, password) {
-    const res = await fetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to create account');
+  async function faceLogin(email, descriptor) {
+    const data = await api('/auth/face/login', { method: 'POST', body: { email, descriptor } });
+    setUser(data);
+    return data;
+  }
+
+  // extra: { role: 'TEACHER' | 'STUDENT', rollNo? }
+  async function signup(name, email, password, extra = {}) {
+    const data = await api('/auth/signup', { method: 'POST', body: { name, email, password, ...extra } });
     setUser(data);
     return data;
   }
 
   async function logout() {
-    await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' });
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, login, faceLogin, signup, logout }}>{children}</AuthContext.Provider>
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
