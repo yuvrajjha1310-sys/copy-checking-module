@@ -20,7 +20,14 @@ function signToken(user) {
 }
 
 function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, role: user.role, rollNo: user.rollNo };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    rollNo: user.rollNo,
+    mustChangePassword: !!user.mustChangePassword,
+  };
 }
 
 // POST /api/auth/signup   body: { name, email, password, role?: 'TEACHER'|'STUDENT', rollNo? }
@@ -244,5 +251,74 @@ exports.logout = (req, res) => {
 
 // GET /api/auth/me
 exports.me = async (req, res) => {
-  res.json(req.user);
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!user) return res.status(401).json({ error: 'Account no longer exists' });
+    res.json(publicUser(user));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load your account' });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Forgot password / change password
+// There is no email service. "Forgot password" tells the teacher (or the admin, for
+// teacher accounts), who then issues a temporary password in Class setup.
+// That temporary password must be replaced at the next sign in.
+// ─────────────────────────────────────────────────────────────
+const forgotHits = new Map(); // ip -> { count, first }
+const FORGOT_MAX = 10;
+const FORGOT_WINDOW_MS = 60 * 60 * 1000;
+
+// POST /api/auth/forgot   body: { email }
+// Always answers the same way, so it never reveals which emails have accounts.
+exports.forgotPassword = async (req, res) => {
+  const reply = { ok: true, message: 'If that email has an account, your teacher has been told. They will give you a temporary password.' };
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!email) return res.status(400).json({ error: 'Please enter your email' });
+
+    const e = forgotHits.get(req.ip);
+    if (!e || Date.now() - e.first > FORGOT_WINDOW_MS) forgotHits.set(req.ip, { count: 1, first: Date.now() });
+    else if (++e.count > FORGOT_MAX) return res.status(429).json({ error: 'Too many requests. Please try again in an hour.' });
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user && user.role !== 'ADMIN') {
+      await prisma.user.update({ where: { id: user.id }, data: { resetRequestedAt: new Date() } });
+    }
+    res.json(reply);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to send the request' });
+  }
+};
+
+// POST /api/auth/change-password   body: { currentPassword, newPassword }
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Enter your current password and a new one' });
+    }
+    if (String(newPassword).length < 8) {
+      return res.status(400).json({ error: 'The new password must be at least 8 characters' });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: 'The new password must be different from the current one' });
+    }
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return res.status(401).json({ error: 'Your current password is not correct' });
+    }
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false, resetRequestedAt: null },
+    });
+    res.cookie('token', signToken(updated), COOKIE_OPTIONS);
+    res.json(publicUser(updated));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to change the password' });
+  }
 };

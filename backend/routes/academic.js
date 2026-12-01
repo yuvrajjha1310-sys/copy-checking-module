@@ -4,6 +4,7 @@ const c = require('../controllers/academicController');
 const k = require('../controllers/keyController');
 const x = require('../controllers/extrasController');
 const d = require('../controllers/demoController');
+const t = require('../controllers/adminToolsController');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { assignmentUpload } = require('../middleware/upload');
 
@@ -48,11 +49,14 @@ router.get('/key-templates', requireAuth, staff, x.listTemplates);
 router.post('/key-templates', requireAuth, staff, x.createTemplate);
 router.delete('/key-templates/:id', requireAuth, staff, x.deleteTemplate);
 router.get('/students', requireAuth, staff, x.listStudents);
-router.post('/students/import', requireAuth, staff, x.importStudents);
-router.post('/students/:id/reset-password', requireAuth, staff, x.resetStudentPassword);
+router.post('/students/import', requireAuth, staff, t.importStudents);
+router.post('/users/:id/reset-password', requireAuth, staff, t.resetUserPassword);
+router.get('/password-requests', requireAuth, staff, t.passwordRequests);
 router.get('/reports/assignment/:id', requireAuth, staff, x.assignmentReport);
+router.get('/reports/assignment/:id/excel', requireAuth, staff, t.assignmentExcel);
 
 router.get('/activity', requireAuth, staff, x.recentActivity);
+router.get('/audit', requireAuth, staff, t.auditLog);
 
 // ── Demo data ──
 router.post('/demo/load', requireAuth, staff, d.loadDemo);

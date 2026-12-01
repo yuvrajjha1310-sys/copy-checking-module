@@ -35,6 +35,10 @@ model User {
   faceEnrolledAt  DateTime?
   section         String? // class or section, set when students are imported
 
+  // Password safety. mustChangePassword is true after a teacher-issued temporary password.
+  mustChangePassword Boolean   @default(false)
+  resetRequestedAt   DateTime? // set when the person pressed "Forgot password"
+
   submissions        Submission[] @relation("CheckedBy")
   studentSubmissions Submission[] @relation("SubmittedBy")
   assignments        Assignment[] @relation("CreatedBy")

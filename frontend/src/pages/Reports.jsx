@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, fmtDate } from '../lib/api';
+import { api, download, fmtDate } from '../lib/api';
 import { downloadCsv } from '../lib/csv';
 import { Empty, ErrorBox, Label, PageHeader, Spinner, StatusChip, ghostBtn, inputCls, primaryBtn } from '../components/ui';
 
@@ -46,12 +46,22 @@ export default function Reports() {
     ]);
   }
 
+  async function excel() {
+    setError('');
+    try {
+      await download(`/reports/assignment/${id}/excel`, `${rep.assignment.title}-results.xlsx`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-6 py-6 animate-page-in">
       <style>{`@media print { .fixed, nav, .no-print { display: none !important; } :root { --ink:#000; --muted:#444; --border:#bbb; } body, .card-surface { background:#fff !important; } .aurora { display:none !important; } }`}</style>
       <PageHeader eyebrow="Step 4" title="Results" subtitle="Marks for the whole class, how each question went, and release marks to students.">
         {rep && (
           <span className="no-print flex gap-2">
+            <button onClick={excel} className={ghostBtn}>Download Excel</button>
             <button onClick={csv} className={ghostBtn}>Download CSV</button>
             <button onClick={() => window.print()} className={ghostBtn}>Print / Save as PDF</button>
           </span>

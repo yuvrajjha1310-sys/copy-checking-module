@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, fmtDate } from '../lib/api';
 import { downloadCsv, parseCsv } from '../lib/csv';
 import { Empty, ErrorBox, PageHeader, Spinner, ghostBtn, primaryBtn } from '../components/ui';
 
 const HEADS = { name: 'name', email: 'email', roll: 'rollNo', rollno: 'rollNo', 'roll no': 'rollNo', 'roll number': 'rollNo', section: 'section', class: 'section' };
 
 export default function ClassSetup() {
+  const [requests, setRequests] = useState([]);
   const [students, setStudents] = useState(null);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null); // { created, skipped }
@@ -14,6 +15,7 @@ export default function ClassSetup() {
 
   const load = useCallback(() => {
     api('/students').then(setStudents).catch((e) => setError(e.message));
+    api('/password-requests').then(setRequests).catch(() => setRequests([]));
   }, []);
   useEffect(() => {
     load();
@@ -46,8 +48,9 @@ export default function ClassSetup() {
   async function reset(s) {
     if (!window.confirm(`Reset the password for ${s.name}? The old password stops working.`)) return;
     try {
-      const r = await api(`/students/${s.id}/reset-password`, { method: 'POST' });
+      const r = await api(`/users/${s.id}/reset-password`, { method: 'POST' });
       setResets((m) => ({ ...m, [s.id]: r.password }));
+      setRequests((list) => list.filter((x) => x.id !== s.id));
     } catch (err) {
       setError(err.message);
     }
@@ -55,7 +58,7 @@ export default function ClassSetup() {
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-6 animate-page-in">
-      <PageHeader eyebrow="Teacher" title="Class setup" subtitle="Add a whole class from a CSV file. Each student gets a temporary password to give them.">
+      <PageHeader eyebrow="Teacher" title="Class setup" subtitle="Add a whole class from a CSV file. Each student gets a temporary password to give them. They must choose their own at first sign in.">
         <label className={`${primaryBtn} cursor-pointer ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
           {busy ? 'Importing…' : 'Import students (CSV)'}
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={onFile} />
@@ -63,6 +66,32 @@ export default function ClassSetup() {
       </PageHeader>
       <p className="text-xs text-[var(--muted)] -mt-4 mb-5">CSV columns: <span className="font-mono">name, email, rollNo, section</span> (section is optional).</p>
       <ErrorBox message={error} />
+
+      {(requests.length > 0 || Object.keys(resets).length > 0) && (
+        <div className="card-surface rounded-xl p-4 mb-6 animate-fade-up">
+          <h2 className="font-display text-lg text-[var(--ink)] mb-1">Password requests</h2>
+          <p className="text-xs text-[var(--muted)] mb-3">
+            These people pressed "Forgot password". Reset the password and give them the temporary one. They will be asked to choose a new password when they sign in.
+          </p>
+          <ul className="divide-y divide-[var(--border)]">
+            {requests.map((r) => (
+              <li key={r.id} className="py-2 flex items-center justify-between gap-3 flex-wrap">
+                <span className="text-sm text-[var(--ink)]">
+                  {r.name} <span className="text-[var(--muted)]">· {r.email}{r.role === 'TEACHER' ? ' · Teacher' : r.rollNo ? ` · ${r.rollNo}` : ''}</span>
+                  <span className="block text-xs text-[var(--muted)]">Asked {fmtDate(r.resetRequestedAt)}</span>
+                </span>
+                <button onClick={() => reset(r)} className={ghostBtn}>Reset password</button>
+              </li>
+            ))}
+            {Object.entries(resets).map(([id, pw]) => (
+              <li key={`done${id}`} className="py-2 text-sm text-[var(--ink)]">
+                New temporary password: <span className="font-mono text-[var(--accent)]">{pw}</span>
+                <span className="block text-xs text-[var(--muted)]">Shown only now. Give it to them privately.</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {result && (
         <div className="card-surface rounded-xl p-4 mb-6 animate-fade-up">

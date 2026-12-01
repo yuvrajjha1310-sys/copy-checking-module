@@ -6,10 +6,13 @@ import Check from './pages/Check'
 import Results from './pages/Results'
 import ClassSetup from './pages/ClassSetup'
 import HowItWorks from './pages/HowItWorks'
+import AuditLog from './pages/AuditLog'
 import StudentPortal from './pages/StudentPortal'
 import Login from './pages/Login'
 import ThemeToggle from './components/ThemeToggle'
 import FaceLoginSettings from './components/FaceLoginSettings'
+import ChangePassword from './components/ChangePassword'
+import { Modal } from './components/ui'
 import { AuthProvider, useAuth } from './context/AuthContext'
 
 const STAFF_TABS = [
@@ -20,6 +23,7 @@ const STAFF_TABS = [
 ]
 const MORE = [
   { key: 'class', label: 'Class setup' },
+  { key: 'audit', label: 'Audit log' },
   { key: 'how', label: 'How it works' },
 ]
 
@@ -70,6 +74,7 @@ function StaffApp() {
       {tab === 'check' && <Check key="check" />}
       {tab === 'results' && <Results key="results" />}
       {tab === 'class' && <ClassSetup key="class" />}
+      {tab === 'audit' && <AuditLog key="audit" />}
       {tab === 'how' && <HowItWorks key="how" />}
     </div>
   )
@@ -78,6 +83,7 @@ function StaffApp() {
 function AppShell() {
   const { user, loading, logout } = useAuth()
   useEffect(() => watchLabels(), [])
+  const [showPw, setShowPw] = useState(false)
   const roleLabel = user ? user.role.charAt(0) + user.role.slice(1).toLowerCase() : ''
 
   return (
@@ -97,6 +103,12 @@ function AppShell() {
             <span className="text-[10px] uppercase tracking-wide text-[var(--muted)]">{roleLabel}</span>
             {user.role !== 'ADMIN' && <FaceLoginSettings />}
             <button
+              onClick={() => setShowPw(true)}
+              className="btn focus-ring text-xs text-[var(--muted)] hover:text-[var(--ink)] rounded-full px-2 py-1"
+            >
+              Password
+            </button>
+            <button
               onClick={logout}
               className="btn focus-ring text-xs text-[var(--muted)] hover:text-[var(--ink)] rounded-full px-2 py-1"
             >
@@ -112,6 +124,8 @@ function AppShell() {
         <div className="min-h-screen flex items-center justify-center">
           <span className="spinner text-[var(--accent)] text-2xl" />
         </div>
+      ) : user?.mustChangePassword ? (
+        <ChangePassword key="force-pw" forced />
       ) : user ? (
         user.role === 'STUDENT' ? <StudentPortal key="student" /> : <StaffApp key="staff" />
       ) : (
@@ -120,6 +134,11 @@ function AppShell() {
         </div>
       )}
       </main>
+      {showPw && user && (
+        <Modal title="Change password" onClose={() => setShowPw(false)}>
+          {(close) => <ChangePassword onDone={() => setTimeout(close, 1200)} onCancel={close} />}
+        </Modal>
+      )}
     </div>
   )
 }

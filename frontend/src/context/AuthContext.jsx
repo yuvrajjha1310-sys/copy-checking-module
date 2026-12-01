@@ -33,13 +33,19 @@ export function AuthProvider({ children }) {
     return data;
   }
 
+  async function changePassword(currentPassword, newPassword) {
+    const data = await api('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } });
+    setUser(data);
+    return data;
+  }
+
   async function logout() {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, faceLogin, signup, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, login, faceLogin, signup, changePassword, logout }}>{children}</AuthContext.Provider>
   );
 }
 

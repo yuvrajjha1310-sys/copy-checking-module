@@ -26,6 +26,34 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   throw new Error(message);
 }
 
+// Downloads a file from the API (for example an Excel sheet) using the session cookie.
+export async function download(path, filename) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { credentials: 'include' });
+  } catch {
+    throw new Error("Can't reach the server. Check your internet connection and try again.");
+  }
+  if (!res.ok) {
+    let message = `Download failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {
+      /* no JSON body */
+    }
+    throw new Error(message);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const STATUS_STYLES = {
   PENDING: { label: 'Needs you', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30' },
   AUTO_CHECKED: { label: 'Needs you', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30' },
