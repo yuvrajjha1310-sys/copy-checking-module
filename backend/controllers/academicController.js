@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { PrismaClient } = require('@prisma/client');
 const { gradeText, parseKeywords } = require('../utils/autoGrader');
-const { gradeQuestions, parseChecklist } = require('../utils/questionGrader');
+const { gradeQuestions, aiGradeWhole, parseChecklist } = require('../utils/questionGrader');
 const { extractText } = require('../utils/textExtract');
 const { UPLOAD_ROOT } = require('../middleware/upload');
 
@@ -101,9 +101,12 @@ async function runAutoCheck(submission, assignment) {
     (q) => (q.correctAnswer && q.correctAnswer.trim()) || parseChecklist(q.checklist).length
   );
 
-  if (questions.length && hasKey) {
+  let selfMarked = false; // true when the AI marked without any teacher answer key
+  let qg = null;
+  if (questions.length) qg = await gradeQuestions({ text, questions });
+  if (questions.length && qg && !qg.unavailable) {
     hasCriteria = true;
-    const qg = await gradeQuestions({ text, questions });
+    selfMarked = !hasKey;
     qResults = qg.results;
     aiUsed = qg.aiUsed;
 
@@ -117,7 +120,7 @@ async function runAutoCheck(submission, assignment) {
     }
 
     suggested = Math.max(0, Math.min(assignment.maxMarks, Math.round(total) - lateDeduction));
-    needsReview = qg.needsReview || flagged;
+    needsReview = qg.needsReview || flagged || selfMarked;
 
     const lines = qResults.map((r) => {
       let line = `Q${r.number}: ${r.marksAwarded}/${r.maxMarks}.`;
@@ -127,8 +130,31 @@ async function runAutoCheck(submission, assignment) {
     });
     if (flagged) lines.push(`Possible copying: ${Math.round(g.plagiarism)}% phrase overlap with another submission. Marks reduced; teacher review needed.`);
     if (lateDeduction) lines.push(`Late submission: ${lateDeduction} marks deducted.`);
-    if (qg.needsReview) lines.push('Some answers were not clear to the checker. Please review them.');
+    if (qg.needsReview && !selfMarked) lines.push('Some answers were not clear to the checker. Please review them.');
+    if (qResults.some((r) => r.confidence <= 0.5 && !questions.find((q) => q.id === r.questionId && ((q.correctAnswer && q.correctAnswer.trim()) || parseChecklist(q.checklist).length)))) {
+      lines.push('AI marked without an answer key for some questions, using its own knowledge. Please review before the marks are final.');
+    }
     feedback = lines.join('\n');
+  }
+
+  if (!questions.length && !g.hasCriteria) {
+    let w = null;
+    try {
+      w = await aiGradeWhole({ text, assignment });
+    } catch (err) {
+      console.error('AI whole-assignment marking failed:', err.message);
+    }
+    if (w) {
+      hasCriteria = true;
+      aiUsed = true;
+      needsReview = true;
+      let total = w.marks;
+      if (g.plagiarism >= (assignment.plagiarismThreshold || 70)) total = Math.round(total * 0.5);
+      const isLate = assignment.deadline && submission.submittedAt && new Date(submission.submittedAt) > assignment.deadline;
+      if (isLate && assignment.latePenaltyPercent > 0) lateDeduction = Math.round((total * assignment.latePenaltyPercent) / 100);
+      suggested = Math.max(0, Math.min(assignment.maxMarks, total - lateDeduction));
+      feedback = [w.feedback, g.plagiarism >= (assignment.plagiarismThreshold || 70) ? `Possible copying: ${Math.round(g.plagiarism)}% overlap with another submission.` : '', 'AI marked without an answer key, using its own knowledge. Please review before the marks are final.'].filter(Boolean).join('\n');
+    }
   }
 
   const data = {

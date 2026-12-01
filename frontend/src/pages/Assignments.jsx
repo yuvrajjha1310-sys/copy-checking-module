@@ -366,7 +366,7 @@ function AssignmentForm({ subjects, initial, onClose, onDone }) {
             <div className="rounded-md border border-[var(--border)] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-[var(--muted)]">
-                  Questions and answer key (private, students never see the answers). Students should write answers as Q1, Q2… in their file.
+                  Questions and answer key (private, students never see the answers). The answer key is optional: if you skip it, the AI marks using its own knowledge and sends every copy to you to confirm. Students should write answers as Q1, Q2… in their file.
                 </p>
                 <span className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                   <KeyTemplates questions={questions} setQuestions={setQuestions} onInfo={setKeyInfo} />

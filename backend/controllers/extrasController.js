@@ -170,7 +170,8 @@ exports.reviewQueue = async (req, res) => {
       const reasons = [];
       if (s.recheckStatus === 'REQUESTED') reasons.push('Re-check requested');
       if (a && a.plagiarism >= (s.assignment?.plagiarismThreshold || 70)) reasons.push(`Possible copying (${Math.round(a.plagiarism)}% match)`);
-      if (a && a.needsReview) reasons.push('Some answers were unclear to the checker');
+      if (a && a.feedback && a.feedback.includes('AI marked without an answer key')) reasons.push('No answer key: AI marked on its own, please confirm');
+      else if (a && a.needsReview) reasons.push('Some answers were unclear to the checker');
       if (!a) reasons.push(s.extractedText && s.extractedText.trim() ? 'No answer key set, needs manual marking' : 'File could not be read, needs manual marking');
       return {
         id: s.id,
