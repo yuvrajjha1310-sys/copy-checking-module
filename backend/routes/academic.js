@@ -52,6 +52,8 @@ router.post('/students/import', requireAuth, staff, x.importStudents);
 router.post('/students/:id/reset-password', requireAuth, staff, x.resetStudentPassword);
 router.get('/reports/assignment/:id', requireAuth, staff, x.assignmentReport);
 
+router.get('/activity', requireAuth, staff, x.recentActivity);
+
 // ── Demo data ──
 router.post('/demo/load', requireAuth, staff, d.loadDemo);
 router.post('/demo/reset', requireAuth, staff, d.resetDemo);

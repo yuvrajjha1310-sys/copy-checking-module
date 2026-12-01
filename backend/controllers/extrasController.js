@@ -542,3 +542,29 @@ exports.saveText = async (req, res) => {
     res.status(500).json({ error: 'Failed to save the text' });
   }
 };
+
+
+// ───────────────────────── Recent activity (Home page) ─────────────────────────
+// GET /api/activity
+exports.recentActivity = async (req, res) => {
+  try {
+    const rows = await prisma.activityLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      include: { submission: { select: { studentName: true, assignmentTitle: true } } },
+    });
+    res.json(
+      rows.map((r) => ({
+        id: r.id,
+        action: r.action,
+        byName: r.byName,
+        createdAt: r.createdAt,
+        student: r.submission?.studentName || '',
+        assignment: r.submission?.assignmentTitle || '',
+      }))
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load recent activity' });
+  }
+};
